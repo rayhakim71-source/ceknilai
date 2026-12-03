@@ -1,0 +1,256 @@
+Berkas ini berisi perintah lengkap untuk membangun sebuah aplikasi web. Baca seluruh isinya dan jalankan semuanya secara berurutan dari atas ke bawah tanpa melewatkan satu bagian pun. Bagian "Sinkronisasi ke Google Sheets" (di paling bawah) dikerjakan PALING AKHIR, setelah seluruh aplikasi selesai.
+
+Buatkan aplikasi web portal cek nilai ujian bernama "Cek Nilai Siswa" dengan spesifikasi berikut.
+
+PENTING: tampilan aplikasi harus bersih dan profesional seperti produk jadi, sempurna dan responsif di layar HP (menu, tombol, dan semua elemen rapi, proporsional, tidak ada yang tersembunyi), tanpa satu pun teks petunjuk, penjelasan fungsi, atau keterangan teknis (termasuk soal unggah file, Drive, Apps Script, atau spreadsheet). Hanya label, konten, pesan galat, dan notifikasi hasil aksi yang boleh tampil. Tombol, menu, dan kolom harus mudah dipakai dan dipahami lewat label yang jelas saja, tanpa ikon dekoratif dan tanpa badge atau chip berbentuk tombol palsu.
+
+## 1. Tujuan dan Pengguna
+Setelah siswa selesai ujian lewat Google Form, nilai tidak bisa langsung dirilis dan selama ini setiap siswa menghubungi guru lewat WhatsApp secara pribadi. Aplikasi ini menggantikan cara itu: guru memasukkan nilai, lalu setiap siswa membuka nilainya sendiri di web dengan mencari namanya dan memasukkan NISN sebagai kata sandi pembuka. Nilai bersifat privat: tidak ada daftar nilai yang tampil untuk umum, dan seorang siswa hanya bisa melihat nilai miliknya sendiri. Pengguna: siswa (tanpa akun), guru sebagai admin, dan satu superadmin yang mengelola pengaturan.
+
+## 2. Bahasa dan Nada
+Bahasa tampilan: Indonesia, formal tapi ramah. Judul halaman siswa: "Cek Nilai". Nama sekolah tampil di header dan bisa diubah superadmin. Nama sekolah awal berupa contoh netral "Sekolah Contoh" sampai superadmin menggantinya di Pengaturan.
+
+## 3. Tampilan dan Desain
+- Warna utama: #1E3A8A, sekunder: #3B5BDB, aksen: #F59E0B, latar: #F8FAFC, teks: #0F172A
+- Jenis huruf: judul Poppins, isi Inter
+- Kesan: bersih, resmi, tenang; sudut membulat 10px, bayangan tipis, tanpa ikon dekoratif
+- Perangkat utama: HP (siswa membuka dari HP); desktop menjadi tampilan kedua
+
+## Aturan Tampilan Profesional dan Responsif (WAJIB DIPATUHI, TANPA PENGECUALIAN)
+
+Tampilan harus seperti produk jadi yang rapi dan profesional, bukan prototipe.
+
+LARANGAN MUTLAK: TIDAK ADA SATU PUN teks petunjuk, penjelasan, atau keterangan fungsi di antarmuka. Ini berlaku untuk semua halaman, formulir, dialog, dan dashboard admin.
+
+Contoh yang DILARANG tampil di UI (dan semua kalimat serupa):
+- "Gunakan tombol ini untuk mengunggah gambar."
+- "Gambar akan disimpan ke Drive melalui Apps Script." atau penyebutan Drive, Apps Script, base64, atau cara kerja teknis apa pun.
+- "Format yang didukung: JPG, PNG. Maksimal 5 MB." (batas hanya diperiksa di kode; pesan muncul HANYA bila pengguna melanggar)
+- "Isi kolom di bawah ini...", "Klik di sini untuk...", "Fitur ini digunakan untuk...", "Catatan:", "Tips:", "Perhatian:"
+- Teks kecil abu-abu di bawah tombol, kolom, judul, atau kartu yang menjelaskan fungsinya.
+- Tooltip, balon petunjuk, tur, onboarding, banner "Cara menggunakan", badge "Baru" atau "Demo", kata simulasi/demo/mock, dan komentar pengembang.
+- Paragraf pengantar di atas formulir atau tabel.
+
+HANYA teks berikut yang boleh tampil:
+1. Konten asli aplikasi (isi berita, nama produk, data).
+2. Judul halaman dan judul bagian (satu frasa singkat).
+3. Label tombol dan menu (kata kerja singkat, 1-3 kata).
+4. Label kolom isian (satu frasa singkat, tetap tampil di atas kolom, tanda * untuk yang wajib).
+5. Pesan kesalahan validasi, hanya saat terjadi kesalahan.
+6. Notifikasi singkat hasil aksi (misalnya "Berhasil disimpan", "Gagal mengunggah", "Berhasil dihapus") yang tampil hanya 0,5 detik lalu hilang sendiri, dan teks status biasa tanpa bingkai (misalnya "Offline" saat tidak ada internet, atau "Belum aktif" pada tab yang belum diaktifkan).
+7. Judul singkat keadaan kosong (misalnya "Belum ada data"), tanpa kalimat penjelasan.
+Placeholder kolom dikosongkan, atau berisi contoh isi murni (misalnya nama orang), tidak pernah berupa kalimat instruksi.
+
+MUDAH DIGUNAKAN DAN DIPAHAMI TANPA PENJELASAN:
+- Tombol berlabel kata kerja singkat yang langsung jelas (Simpan, Tambah Siswa, Unduh Laporan, Cari, Pilih Gambar). Ikon HANYA untuk kontrol interaktif fungsional (panah geser carousel, panah buka/tutup akordeon, tombol hapus dan edit, tombol WhatsApp, ikon hamburger pembuka sidebar) dan diberi aria-label tersembunyi, bukan tulisan tampil.
+- Gunakan pola antarmuka yang sudah dikenal: kolom unggah berupa satu tombol "Pilih Gambar" atau "Pilih Dokumen"; setelah file dipilih tampilkan pratinjau (gambar kecil, atau nama file untuk dokumen) dan ikon hapus; saat mengunggah tampilkan indikator putar pada tombol, tanpa tulisan penjelasan.
+- Satu aksi utama per layar: tombol utama berwarna aksen dan menonjol, aksi sekunder berbentuk garis tepi, aksi berbahaya berwarna merah dan meminta konfirmasi lewat dialog singkat (judul dan dua tombol saja).
+- Posisi konsisten di seluruh aplikasi: tombol Tambah di kanan atas daftar; Simpan dan Batal di kanan bawah formulir; pencarian dan filter di atas tabel; menu selalu di tempat yang sama.
+- SEMUA kolom edit atau input teks (kolom teks panjang, deskripsi, editor teks, dan sejenisnya) otomatis membesar ke bawah mengikuti isi yang diketik, tanpa bilah gulir internal dan tanpa perlu ditarik manual; tinggi awal ringkas (satu atau dua baris) dan tidak terbatas ke bawah. Berlaku di semua formulir, CMS, panel admin, HP, dan desktop.
+- Formulir dikelompokkan dalam bagian berjudul singkat, urutan kolom mengikuti urutan pikiran pengguna, kolom pilihan memakai dropdown atau pilihan bertombol dengan label jelas.
+- Menu dikelompokkan logis dan hanya berisi teks (tanpa ikon dekoratif), item aktif disorot jelas.
+- Hierarki visual jelas: ukuran huruf konsisten untuk judul halaman, judul bagian, dan isi; kontras warna cukup; tabel dengan judul kolom jelas.
+
+MENU, DROPDOWN, DAN PANEL MELAYANG (dropdown pilihan, sidebar, menu aksi baris tabel, menu profil, pemilih tanggal, notifikasi, popover):
+- Selalu tampil penuh di dalam layar, termasuk di ponsel kecil: tidak terpotong, tidak tersembunyi di balik elemen lain, tidak membuat halaman bergeser ke samping. Menu tampil di lapisan paling atas sehingga tidak terpotong oleh kartu, kontainer, atau tabel yang bisa digulir.
+- Posisi menyesuaikan ruang: bila tidak muat di bawah, tampil ke atas; bila tidak muat di kanan, geser ke kiri. Lebar maksimum = lebar layar dikurangi 16px; tinggi maksimum = tinggi layar dikurangi 32px dengan gulir di dalam menu. Di ponsel, menu panjang atau pemilih tampil sebagai panel dari bawah (bottom sheet).
+- Menutup otomatis saat pengguna mengetuk atau mengklik di luar area menu, menekan Escape, memilih satu item, berpindah halaman, atau membuka menu lain. Hanya satu menu terbuka pada satu waktu.
+- Area sentuh tiap item minimal 44px; item aktif jelas; navigasi keyboard (panah, Enter) berfungsi di desktop.
+- Dialog (modal) juga responsif: lebar maksimum layar dikurangi 32px, isi bisa digulir, tombol aksi selalu terlihat, dan menutup bila lapisan gelap di luarnya diketuk (kecuali formulir yang sedang diisi, yang meminta konfirmasi singkat).
+
+KERAPIAN VISUAL: spasi lega, grid konsisten, tidak penuh sesak, tidak ada elemen dekoratif tanpa fungsi, bayangan dan sudut membulat konsisten, tampilan bersih dan hemat ruang vertikal dengan mengandalkan tipografi murni, spasi lega, dan hierarki teks yang jelas.
+
+TEMA: tidak ada tombol atau fitur pengalih tema terang/gelap. Aplikasi memakai satu tema yang mengikuti warna tema aplikasi.
+
+NOTIFIKASI: semua notifikasi (misalnya berhasil disimpan, berhasil dihapus) tampil hanya 0,5 detik (500 ms) lalu hilang sendiri, tanpa tombol tutup.
+
+LARANGAN PILL BADGE DAN TOMBOL PALSU: dilarang membungkus teks metadata, label fitur, atau kata penegas dalam bentuk kapsul lonjong, chip, badge, atau kotak berbingkai (pill badge atau rounded chip) yang menyerupai tombol tetapi tidak bisa diklik. Jangan buat elemen visual apa pun yang tampak seperti tombol jika elemen itu tidak memiliki fungsi klik atau aksi. Teks penegas hanya boleh berupa teks biasa tanpa bingkai, atau langsung dihilangkan. Teks status (misalnya "Belum aktif", "Offline") juga berupa teks biasa tanpa bingkai.
+
+LARANGAN IKON DEKORATIF DAN ORNAMEN PENGHIAS: dilarang menempatkan ikon dekoratif tanpa fungsi di atas kartu, judul, atau blok teks (seperti ikon tanda seru di atas kartu masalah, ikon hiasan di atas kartu manfaat, atau ikon ilustrasi kecil di samping judul). Jangan gunakan ikon hanya sebagai pemanis visual atau pengisi ruang kosong. Tampilan, khususnya di layar HP, harus bersih, minimalis, dan hemat ruang vertikal dengan mengandalkan kekuatan tipografi murni, spasi lega, dan hierarki teks yang jelas. Ikon HANYA diperbolehkan untuk kontrol interaktif fungsional yang memerlukan aksi klik atau sentuh langsung (seperti tombol panah geser carousel, panah buka/tutup akordeon, tombol hapus dan edit, dan tombol kontak WhatsApp). Keadaan kosong hanya berupa judul singkat, tanpa ikon atau ilustrasi.
+
+TAMPILAN HP ADALAH PRIORITAS UTAMA. Sebagian besar pengguna memakai HP, jadi semua menu, tombol, formulir, tabel, dialog, dan panel admin harus rapi, proporsional, mudah dipahami, dan mudah dioperasikan dengan satu jari di layar 360-430px. Desktop tetap rapi sebagai tampilan kedua. Tidak boleh ada tombol atau menu yang tersembunyi, berantakan, terpotong, tumpang tindih, atau tidak proporsional.
+
+SIDEBAR TERSEMBUNYI DI HP (wajib persis seperti ini):
+- Khusus tampilan HP, semua bilah menu (di tampilan publik maupun admin) berupa sidebar yang tersembunyi dan dimunculkan dengan tombol pembuka.
+- Bilah atas (header) di HP HANYA berisi logo atau nama. HAPUS semua tombol menu atau hamburger dari header; tidak boleh ada tombol hamburger atau tombol lain untuk membuka sidebar di header.
+- Tombol pembuka sidebar berada di tepi kiri layar, tepat di tengah tinggi layar, dan tidak ikut ter-scroll (tetap di tempat saat halaman digulir). Ukurannya tinggi 120px dan lebar 25px, sedikit membulat, warna mengikuti warna tema aplikasi yang sedang aktif dengan sedikit transparan agar tampil modern, dan hanya berisi satu ikon hamburger tanpa teks apa pun.
+- Saat sidebar dibuka: layar di belakangnya terkunci sehingga saat isi sidebar digulir layar latar tidak ikut ter-scroll; ada lapisan gelap di belakang sidebar; mengetuk area di luar sidebar otomatis menutup sidebar; isi menu di dalam sidebar bisa digulir mandiri dengan rapi.
+- SELURUH isi menu terlihat penuh di dalam layar, tidak terpotong dan tidak keluar layar. Item tersusun vertikal satu kolom, rata kiri, hanya teks (tanpa ikon), tinggi tiap item minimal 48px, huruf minimal 16px, jarak seragam, item aktif disorot. Submenu berupa akordeon di dalam sidebar.
+- Item "Masuk" (login) adalah satu item biasa di daftar menu sidebar, item terakhir, bergaya sama dengan item lain, dan tidak boleh menggeser, menyembunyikan, atau memperkecil item menu lain. Di desktop, "Masuk" adalah item terakhir di deretan menu; bila deretan menu terlalu penuh, beralih ke sidebar pada lebar yang lebih besar daripada membiarkan menu bertumpuk atau terpotong.
+
+TAMPILAN COMPACT DI HP UNTUK MENU DAN FITUR DI ISI HALAMAN: bila ada menu atau fitur yang berisi ikon dan teks, rapikan letaknya dan jangan memakan tempat. Jangan susun ikon di kiri dengan tulisan di bawahnya rata kiri karena memakan tempat dan kurang rapi. Ikon tidak penting; jangan fokus membuat ikon yang membuat tampilan tidak rapi dan mubazir. Gunakan teks ringkas yang compact.
+
+STANDAR TAMPILAN HP LAINNYA:
+- Tidak ada elemen yang lebih lebar dari layar dan tidak ada gulir ke samping.
+- Semua tombol dan tautan minimal 44px dengan jarak cukup, tidak berhimpitan.
+- Huruf isi minimal 16px; judul proporsional (tidak memenuhi layar); kolom isian setinggi minimal 48px dengan huruf 16px.
+- Satu kolom; kartu penuh lebar dengan jarak samping sekitar 16px; tabel menjadi kartu bertumpuk.
+- Formulir panjang memiliki bilah aksi di bawah layar (Simpan dan Batal) yang selalu terlihat; tombol aksi penuh lebar.
+- Gambar dan video berukuran proporsional dengan rasio tetap dan tidak terpotong aneh; peta dan video profil penuh lebar.
+- Banner utama tidak lebih tinggi dari satu layar dan teks di atasnya terbaca jelas.
+- Dialog tampil sebagai panel dari bawah atau hampir penuh layar dengan tombol tutup yang jelas; tombol aksi dialog selalu terlihat.
+- Menghormati area aman layar (lekukan kamera dan bilah gestur) sehingga tombol tidak tertutup.
+- Panel admin di HP memakai sidebar tersembunyi yang sama; tabel data menjadi daftar kartu dengan menu aksi ringkas; grafik menyesuaikan lebar layar.
+- Interaksi sentuh mulus: gulir halus tanpa tersendat, gestur geser (galeri, carousel, sidebar) mengikuti jari dan berhenti rapi, tidak ada gulir ganda atau halaman terkunci, tidak ada lonjakan tampilan saat memuat.
+- Sebelum dianggap selesai, periksa setiap halaman di lebar 360px, 390px, dan 430px: tidak ada tombol tersembunyi, teks terpotong, tumpang tindih, atau elemen tidak proporsional.
+
+TABLET DAN DESKTOP: tablet (768-1024px) dua kolom bila sesuai; desktop (di atas 1024px) navigasi atas atau sidebar untuk dashboard admin, grid beberapa kolom, lebar konten dibatasi agar nyaman dibaca, tabel penuh.
+
+Seluruh penjelasan teknis (Drive, Apps Script, spreadsheet, base64, batas ukuran, tipe file) hanya berada di kode dan komentar kode, TIDAK PERNAH di tampilan. Aturan ini berlaku sama untuk dashboard admin, panel CMS, dan tab Sinkronisasi (tab ini hanya boleh berisi kotak kode, label, kolom, tombol, dan status).
+
+## Aturan Desain Permanen (kunci di kode)
+Buat satu berkas aturan desain permanen di dalam proyek (misalnya di folder konstanta dengan nama designSystem) yang memuat aturan tampilan di bawah ini sebagai komentar dan konstanta. Di baris paling atas setiap komponen utama (halaman publik, panel admin, CMS, formulir, dan komponen bersama) tambahkan penanda: "// ATURAN BAKU: lihat designSystem. UI harus selalu minimalis, bersih, dan tanpa teks petunjuk." Setiap revisi atau penambahan fitur pada proyek ini WAJIB membaca dan mematuhi berkas itu lebih dulu, tanpa perlu diingatkan pengguna di setiap chat.
+
+Isi aturan:
+- Prinsip: minimalis, bersih, ringkas, dan jelas, tampil seperti produk jadi yang profesional.
+- Tanpa teks panjang: dilarang paragraf instruksi, tips, teks bantuan, atau penjelasan fungsi di seluruh tampilan, formulir, dan pengaturan CMS, termasuk penjelasan teknis (Drive, Apps Script, spreadsheet, format dan batas file).
+- Teks hanya label singkat 1-3 kata. Placeholder dikosongkan atau berisi contoh isi murni, bukan instruksi.
+- Tombol aksi (Simpan, Hapus, Kosongkan) tegas, langsung, dan fungsional, dengan label kata kerja singkat.
+- Setiap kolom gambar selalu punya tombol "Hapus Gambar" berikon tempat sampah di samping pratinjau; logo, banner, dan gambar popup juga bisa dihapus satu per satu (dan "Hapus Semua" untuk banner bila ada banyak).
+- Judul dan subjudul banner (dan teks serupa) boleh dikosongkan, dengan tombol cepat "Kosongkan". Bila teks kosong, tampilkan gambar murni tanpa gradien, lapisan gelap, atau wadah teks yang menutupi gambar.
+- Semua kolom edit atau input teks otomatis membesar ke bawah mengikuti isinya, tanpa bilah gulir internal.
+- Tidak ada gambar bawaan yang ditulis mati di kode atau komponen. Semua gambar berasal dari pengaturan yang bisa diganti atau dihapus dari panel; bila kosong tampilkan kerangka netral.
+- Tidak ada tombol pengalih tema terang/gelap. Notifikasi hasil aksi tampil hanya 0,5 detik lalu hilang sendiri.
+- Di HP: header hanya berisi logo atau nama; menu berupa sidebar tersembunyi yang dibuka tombol 120x25 berikon hamburger di tepi kiri tengah layar, tidak ikut ter-scroll, dengan layar belakang terkunci saat sidebar terbuka dan ketuk di luar untuk menutup.
+- Dilarang pill badge, chip, atau kotak berbingkai yang menyerupai tombol tetapi tidak bisa diklik; dilarang ikon dekoratif tanpa fungsi (ikon hanya untuk kontrol interaktif fungsional); tampilan compact dan hemat ruang vertikal.
+- Visual bersih: spasi lega, tanpa elemen dekoratif tanpa fungsi, dan tampilan HP tetap rapi, proporsional, serta tidak ada elemen tersembunyi.
+- Setiap perubahan baru mempertahankan semua aturan di atas. Jika sebuah permintaan bertentangan dengan aturan ini, tetap patuhi aturan dan sampaikan secara singkat di respons, bukan di tampilan aplikasi.
+
+## 4. Struktur Halaman dan Navigasi
+Menu: Cek Nilai, lalu "Masuk" sebagai item terakhir (lihat bagian Peran dan Akses).
+
+Bagian Siswa (tanpa akun)
+- Halaman "Cek Nilai" (halaman pertama): header berisi logo dan nama sekolah. Di bawahnya satu kolom "Nama" dan tombol "Cari". Setelah hasil dipilih tampil kolom "NISN" (bertipe sandi dengan tombol lihat/sembunyikan) dan tombol "Buka Nilai". Setelah cocok, tampil kartu hasil (lihat bagian Fitur).
+
+Bagian Admin (login, dilindungi)
+- Dasbor: angka ringkasan (jumlah siswa, jumlah ujian, ujian sudah dirilis, ujian belum dirilis) dan satu grafik batang jumlah siswa per kelas.
+- Siswa: daftar siswa dengan pencarian, filter kelas, urutan, penomoran halaman.
+- Ujian: daftar ujian dengan tombol Buka/Tutup rilis per ujian.
+- Nilai: daftar nilai dengan filter ujian dan kelas, pencarian nama atau NISN.
+- Impor: impor siswa dan nilai.
+- Rekap: rekap nilai per ujian atau per kelas, tombol Unduh CSV dan Cetak.
+- Kata Sandi: ubah kata sandi sendiri.
+
+Bagian Superadmin (login, dilindungi; mencakup semua menu Admin)
+- Pengaturan: identitas sekolah (nama, logo, warna utama).
+- Akun: kelola kata sandi semua peran.
+- Log: log aktivitas (peran, aksi, waktu).
+- Sinkronisasi dan satu tab nonaktif (lihat bagian Integrasi).
+
+## 5. Fitur dan Perilaku
+
+### Bagian Siswa
+- Cari nama: siswa mengetik nama. Setelah minimal 3 huruf, tampil maksimal 5 nama yang cocok (tidak peka huruf besar/kecil, cocok sebagian), tiap baris berisi nama dan kelas supaya nama kembar bisa dibedakan. Tidak ada daftar penuh seluruh siswa yang bisa ditampilkan atau digulir. Bila tidak ada yang cocok, tampil judul singkat "Nama tidak ditemukan".
+- Buka nilai: siswa memilih namanya, mengisi NISN, lalu menekan "Buka Nilai". Pencocokan dilakukan di sisi server, bukan di browser; browser tidak pernah menerima data siswa lain. Bila NISN tidak cocok, tampil pesan singkat "NISN salah" tanpa membuka apa pun.
+- Kartu nilai: tampil nama, kelas, NISN yang disamarkan sebagian, dan daftar ujian milik siswa itu: nama ujian, mata pelajaran, tanggal, dan nilai, dengan ujian terbaru di paling atas. Hanya ujian yang sudah dirilis guru yang tampil; ujian yang belum dirilis tidak muncul sama sekali. Bila belum ada ujian yang dirilis, tampil judul "Belum ada nilai".
+- Tombol "Tutup" mengosongkan kartu dan kembali ke kolom pencarian. Kartu nilai juga tertutup sendiri saat halaman dimuat ulang.
+
+### Bagian Admin
+- Data siswa: tambah, ubah, hapus (dengan konfirmasi) siswa dengan isian NISN (wajib, 10 digit angka, tidak boleh ganda), Nama (wajib), Kelas (wajib). Pengelolaan massal: pilih banyak siswa lalu hapus.
+- Ujian: tambah, ubah, hapus ujian dengan isian Nama Ujian, Mata Pelajaran, Tanggal, dan Kelas yang mengikuti. Setiap ujian punya status Dirilis atau Belum dirilis; guru mengubahnya dengan satu tombol "Rilis" atau "Tutup" dan perubahan itu langsung menentukan apakah siswa bisa melihat nilai ujian tersebut.
+- Nilai: tambah, ubah, hapus nilai (NISN, ujian, nilai angka 0-100, catatan opsional). Satu siswa hanya punya satu nilai per ujian; mengisi ulang berarti memperbarui.
+- Impor: guru mengunggah berkas CSV (hasil unduhan sheet respons Google Form atau Excel yang disimpan sebagai CSV) atau menempel isi tabel. Aplikasi memetakan kolom ke NISN, Nama, Kelas, Mata Pelajaran, Nama Ujian, Nilai, dan Tanggal; guru dapat menyesuaikan pemetaan sebelum mengonfirmasi. Siswa dan ujian yang belum ada dibuat otomatis, nilai yang sudah ada diperbarui. Sebelum disimpan, tampil pratinjau ringkas jumlah baris yang akan ditambah, diperbarui, dan dilewati karena tidak valid.
+- Rekap dan ekspor: rekap nilai per ujian atau per kelas berisi rata-rata, nilai tertinggi, nilai terendah, dan daftar siswa; Unduh CSV dan Cetak dengan tampilan cetak yang rapi.
+- Pencarian, filter, urutan, dan penomoran halaman di semua daftar; keadaan kosong, memuat (kerangka), dan galat yang ramah.
+- Riwayat: setiap perubahan penting (tambah, ubah, hapus, rilis, tutup, impor) tercatat dengan peran dan waktu.
+
+### Bagian Superadmin
+- Semua fitur Admin.
+- Pengaturan identitas: ubah nama sekolah, logo, dan warna utama.
+- Kelola kata sandi semua peran, log aktivitas, dan tab Sinkronisasi serta tab nonaktif.
+
+## 6. Data Contoh
+Isi data awal yang realistis dan siap diuji: 30 siswa dalam 3 kelas (misalnya 9A, 9B, 9C) dengan nama Indonesia yang wajar dan NISN contoh 10 digit yang berbeda-beda; 4 ujian (misalnya Matematika Ulangan 1, Bahasa Indonesia Ulangan 1, IPA Ulangan 1, Bahasa Inggris Ulangan 1) dengan 3 ujian berstatus Dirilis dan 1 berstatus Belum dirilis; nilai untuk semua siswa pada setiap ujian dalam rentang 55-100. Tidak ada tulisan "Lorem ipsum" atau "Siswa 1". Data contoh disimpan dalam lapisan data terpisah dan semuanya berupa teks.
+
+## 7. Peran Pengguna dan Akses
+- Siswa: tidak punya akun. Akses ke nilainya hanya lewat nama dan NISN seperti di atas.
+- Admin (guru): mengelola siswa, ujian, nilai, impor, rekap, dan mengubah kata sandinya sendiri.
+- Superadmin: semua hak Admin, ditambah pengaturan identitas, kata sandi semua peran, log, dan tab Sinkronisasi dan tab nonaktif.
+- Halaman Admin dan Superadmin dilindungi: pengguna yang belum masuk diarahkan ke dialog login; menu yang tidak berhak tidak ditampilkan.
+
+## Login Kata Sandi dan Data
+- Login Admin dan Superadmin HANYA dengan kata sandi (tanpa email, tanpa akun Google, tanpa nama pengguna). Kata sandi yang dimasukkan menentukan peran. Kata sandi awal: admin = admin123, superadmin = superadmin123. Semua kata sandi dapat diubah. Tidak ada pendaftaran publik.
+- Tombol login TIDAK diletakkan di badan halaman dan TIDAK berupa tombol terpisah di header. Letakkan sebagai SATU ITEM BIASA bernama "Masuk" di dalam daftar menu, sebagai item terakhir, dengan gaya yang sama seperti item menu lain, sehingga tidak mengubah susunan atau ukuran menu lain. Di HP: header hanya berisi logo atau nama, dan menu berupa sidebar tersembunyi (dibuka tombol hamburger di tepi kiri tengah layar); "Masuk" adalah item terakhir di daftar menu di dalam sidebar, sejajar dan selaras dengan item lain. Di desktop: "Masuk" adalah item terakhir pada deretan menu; bila deretan menu terlalu penuh, beralih ke sidebar pada lebar layar yang lebih besar, jangan membiarkan menu bertumpuk, terpotong, atau tersembunyi. Mengetuk "Masuk" membuka dialog sederhana berisi satu kolom "Kata Sandi" (dengan tombol lihat/sembunyikan) dan tombol "Masuk". Setelah berhasil masuk, item "Masuk" berganti menjadi satu item "Dasbor" di posisi yang sama tanpa menggeser menu lain; tombol "Keluar" berada di dalam dasbor, dan di HP tampil sebagai item terakhir daftar menu sidebar.
+- Ubah kata sandi: di panel ada menu "Kata Sandi". Admin mengubah kata sandinya sendiri; superadmin mengubah kata sandi semua peran. Formulirnya berisi kata sandi lama (untuk mengubah milik sendiri), kata sandi baru, dan ulangi kata sandi baru, dengan validasi (minimal 8 karakter) dan notifikasi singkat saat berhasil.
+- Kata sandi tidak disimpan sebagai teks biasa; simpan dalam bentuk hash dengan garam. Verifikasi login dan perubahan kata sandi diproses oleh Apps Script terhadap hash di sheet khusus (lihat bagian Sinkronisasi ke Google Sheets).
+- Sesi login berakhir otomatis setelah 30 menit tidak aktif dan saat menekan Keluar.
+- Data: seluruh data dan pengaturan aplikasi memakai data contoh realistis yang disimpan dalam satu lapisan data terpisah dan semuanya berupa teks. Penyimpanan ke Google Sheets tidak dikerjakan di bagian ini, melainkan di bagian terakhir file.
+
+## Halaman Tetap Saat Dimuat Ulang
+Saat pengguna memuat ulang (refresh) atau membuka kembali aplikasi, aplikasi tetap berada di halaman yang sedang dibuka, bukan kembali ke beranda. Ini berlaku untuk semua halaman publik, halaman detail, halaman dan tab di panel admin dan superadmin, serta menu atau filter aktif yang penting. Setiap halaman memiliki alamat sendiri yang bisa dibagikan dan dibuka langsung. Tombol kembali dan maju pada peramban atau HP berfungsi benar. Sesi login admin tetap aktif setelah dimuat ulang selama belum berakhir, sehingga admin tidak perlu masuk lagi. Hal yang sama berlaku saat aplikasi dibuka offline (jika didukung).
+
+## Akses Offline dan Interaksi Mulus
+Jika didukung, aplikasi bisa dibuka dan dipakai saat offline: halaman, tampilan, dan data terakhir tersimpan di perangkat. Tampilkan teks status "Offline" yang singkat (tanpa bingkai) saat tidak ada koneksi.
+Interaksi sentuh harus mulus: gulir halaman halus tanpa tersendat, gestur geser (galeri, carousel, laci menu) mengikuti jari dengan lancar dan berhenti rapi pada posisi yang tepat, tidak ada gulir ganda atau halaman terkunci, dan tidak ada lonjakan tampilan saat memuat.
+
+## 8. Keadaan Khusus
+Setiap daftar dan halaman punya keadaan kosong (judul singkat saja, tanpa kalimat penjelasan), keadaan memuat berupa kerangka abu netral, dan keadaan galat berupa judul singkat dengan tombol "Coba Lagi". Notifikasi hasil aksi tampil hanya 0,5 detik. Halaman 404 yang rapi dengan satu tombol kembali ke beranda. Kontras cukup, fokus terlihat, area sentuh besar, gambar dimuat belakangan.
+
+## 9. Integrasi
+## Sumber Gambar dan File
+Logo sekolah dapat diganti dari panel admin dengan dua cara: (1) unggah file ke Google Drive lewat Apps Script, atau (2) tempel tautan langsung dari layanan hosting gambar seperti Unsplash atau ImgBB. Setiap kolom gambar di panel punya dua tab pendek berlabel "Unggah" dan "Tautan", lalu pratinjau dan ikon hapus.
+Simpan sebagai teks: sumber ("drive" atau "tautan") dan nilainya (fileId atau URL). Saat ditampilkan: bila sumber "drive", ambil base64 lewat Apps Script; bila "tautan", pakai URL langsung sebagai src. Bila gambar gagal dimuat, tampilkan kerangka abu netral tanpa teks galat. Gambar contoh awal disimpan sebagai data pengaturan (bukan ditulis mati di komponen) sehingga bisa diganti atau dihapus dari panel. Setiap kolom gambar punya tombol "Hapus Gambar".
+
+## Panel Superadmin: Tab Sinkronisasi (hanya superadmin)
+Buatkan tab "Sinkronisasi" di panel superadmin yang berisi:
+1. Kode Google Apps Script lengkap yang Anda buat sesuai fungsi yang dibutuhkan aplikasi ini: uji koneksi, unggah file logo ke folder Google Drive, hapus file, ambil gambar agar bisa ditampilkan, verifikasi login, ubah kata sandi, cari nama siswa, cek nilai siswa (verifikasi nama dan NISN lalu kembalikan HANYA nilai milik siswa itu yang berstatus dirilis), serta baca, tambah, ubah, dan hapus data siswa, ujian, dan nilai di sheet, termasuk impor massal. Tampilkan dalam kotak kode dengan tombol "Salin Kode". Bagian atas kode berisi pengaturan (token, ID folder Drive, ID spreadsheet) yang diisi pemilik. Kode harus siap tempel tanpa perubahan lain.
+2. Kolom isian URL Web App, Token, ID Folder Drive, ID Spreadsheet, dan tombol Simpan.
+3. Tombol "Uji Koneksi" dengan teks status biasa tanpa bingkai (Terhubung atau Gagal).
+4. Pengaturan sheet yang dipakai dan daftar koleksi data (siswa, ujian, nilai) dengan tombol "Sinkronkan" dan waktu sinkron terakhir.
+Simpan pengaturan ini pada lapisan data pengaturan aplikasi: URL bersifat publik agar halaman siswa bisa bekerja, sedangkan token dan ID hanya untuk staf. Tab ini tanpa teks petunjuk: hanya kotak kode, label, kolom, tombol, dan status.
+
+## Unggah File
+Superadmin dapat mengunggah logo sekolah ke Google Drive lewat Google Apps Script. Periksa jenis dan ukuran file (JPG dan PNG, maksimal 2 MB), tampilkan pesan hanya bila ditolak. Gambar dikompres otomatis sebelum diunggah. Setelah berhasil, simpan HANYA teks berupa ID file, nama file, dan tautan. Admin bisa menghapus file yang sudah diunggah. Antarmuka unggah hanya berupa tombol "Pilih Gambar" atau "Pilih Dokumen", lalu pratinjau dan ikon hapus, dengan indikator putar saat mengunggah. Tidak ada teks di UI yang menyebut Drive, Apps Script, spreadsheet, format, atau batas ukuran.
+
+## Menampilkan Gambar
+Gambar yang tersimpan di Drive ditampilkan otomatis dengan mengubah tautan/ID-nya menjadi base64 lewat Apps Script. Simpan hasilnya selama sesi agar tidak diunduh ulang. Saat memuat tampilkan kerangka abu netral; bila gagal, tampilkan latar abu halus tanpa teks galat. Gambar di luar layar dimuat belakangan.
+
+## Tab Firebase (belum aktif)
+Tambahkan satu tab bernama "Firebase" di panel superadmin yang tampil di daftar tab seperti tab lain, tetapi dalam keadaan NONAKTIF: tampil dengan teks status biasa "Belum aktif" (tanpa bingkai), berisi tombol "Sinkronkan" dan kolom yang semuanya nonaktif (tidak bisa diklik atau diisi) dan tidak melakukan apa pun. Tab ini hanya kerangka tampilan: JANGAN memasang paket atau SDK, JANGAN menulis kode integrasi Firebase atau Firestore, JANGAN meminta pengaktifan Firebase, dan JANGAN menambahkan konfigurasi apa pun untuknya. Tab ini disiapkan agar nanti dapat diaktifkan, dan tanpa teks petunjuk apa pun.
+
+## 10. Batasan
+- Kalimat di bagian ini hanya untuk AI Studio dan tidak boleh muncul di tampilan aplikasi.
+- Tidak ada daftar nilai atau daftar seluruh siswa yang bisa dilihat publik. Halaman siswa tidak boleh menerima data siswa lain dari server, dan penyaringan tidak boleh dilakukan hanya di browser.
+- Tidak ada fitur siswa mengubah nilai, mengubah NISN, atau mendaftar akun.
+- Pembayaran, pengiriman email, dan WhatsApp otomatis tidak dibuat.
+- Tidak ada fitur PWA (pemasangan ke layar utama). Bila akses offline tidak didukung lingkungan, aplikasi tetap berfungsi penuh saat online.
+- Jangan mengintegrasikan atau memasang layanan Firebase atau Firestore, kecuali tab Firebase nonaktif yang hanya berupa kerangka tampilan; seluruh penyimpanan memakai data lokal dan, bila diminta, Google Sheets lewat Apps Script.
+
+## Aturan Wajib Deployment Vercel dan Kebersihan Dependensi
+Pastikan saat proyek di-push ke GitHub dan di-deploy ke Vercel tidak muncul error Command "npm install" exited with 1 maupun "npm run build" exited with 1.
+
+1. Pembuatan berkas .npmrc (wajib): buat berkas .npmrc di root proyek dengan satu baris isi: legacy-peer-deps=true. Ini wajib ada agar Vercel tidak mengalami kegagalan ERESOLVE saat menjalankan "npm install".
+2. Kebersihan package.json: hanya gunakan versi paket resmi dan stabil yang benar-benar ada di npm registry (misalnya typescript wajib versi ^5.x, bukan versi fiktif). Jangan pernah menambahkan paket internal bundler (seperti "esbuild") secara manual ke devDependencies jika proyek menggunakan Vite, karena Vite sudah mengelola versinya sendiri dan akan memicu konflik peer dependency fatal. Jangan memasang dependensi ganda atau paket yang tidak diimpor dalam kode.
+3. Ketepatan case-sensitivity (Linux Vercel): seluruh path impor (import ... from '...') wajib mencocokkan persis huruf besar dan huruf kecil nama berkas, karena server build Vercel berbasis Linux yang membedakan huruf besar dan kecil. Jangan mengimpor berkas atau ikon yang tidak diekspor oleh library.
+4. Uji mandiri sebelum selesai: sebelum menyatakan tugas selesai, jalankan verifikasi build ("npm run build" dan pemeriksaan lint atau typecheck). Pastikan exit status adalah 0 tanpa galat.
+
+## 11. Ringkasan Struktur Aplikasi
+- Halaman: Cek Nilai (publik); Dasbor, Siswa, Ujian, Nilai, Impor, Rekap, Kata Sandi (Admin); Pengaturan, Akun, Log, Sinkronisasi, satu tab nonaktif (Superadmin); halaman 404.
+- Modul dan fungsinya: satu modul per halaman di atas; komponen bersama (menu dan sidebar, tombol, formulir, kartu, dialog, tabel jadi kartu, grafik batang, pemilih berkas); lapisan data terpisah (siswa, ujian, nilai, pengaturan, akun); designSystem sebagai aturan desain permanen.
+- Peran: Siswa (tanpa akun, nama + NISN), Admin (guru), Superadmin.
+- Koleksi data: siswa (nisn, nama, kelas), ujian (id, namaUjian, mataPelajaran, tanggal, kelas, dirilis), nilai (nisn, idUjian, nilai, catatan), akun (peran, hash kata sandi), pengaturan (nama sekolah, logo, warna), log (peran, aksi, waktu).
+- Integrasi: Google Sheets dan Google Drive lewat Apps Script (verifikasi nilai siswa, login, data, logo); tab nonaktif.
+- Gaya: biru tua #1E3A8A, aksen #F59E0B, huruf Poppins dan Inter, minimalis tanpa teks petunjuk, HP sebagai prioritas.
+- Batasan: tidak ada daftar nilai publik, tidak ada integrasi layanan tambahan, tidak ada PWA.
+
+## 12. Struktur Kode Modular
+Susun kode dalam modul-modul terpisah berupa komponen TSX: satu modul per halaman, per fitur, dan per bagian panel (admin, superadmin), ditambah komponen bersama yang dipakai ulang (menu, tombol, formulir, kartu, dialog, pemilih berkas, grafik). Satu berkas satu tanggung jawab, berukuran wajar, bernama jelas, dan dikelompokkan dalam folder yang logis (misalnya halaman, komponen bersama, admin, data, dan konstanta), sehingga satu bagian bisa diubah tanpa menyentuh bagian lain. Pisahkan data dan pengaturan dari tampilan, dan letakkan aturan desain permanen di berkas tersendiri. Hindari satu berkas besar yang berisi banyak hal. Setiap revisi hanya mengubah modul yang diminta, tanpa menyentuh modul lain.
+
+## Sinkronisasi ke Google Sheets (LANGKAH TERAKHIR)
+Kerjakan bagian ini PALING AKHIR, setelah seluruh aplikasi di atas selesai dibangun dan berjalan baik dengan data contoh lokal. Jangan mengubah tampilan dan fitur yang sudah jadi. Patuhi berkas aturan desain permanen (designSystem), dan jangan menambahkan teks petunjuk, penjelasan fungsi, atau keterangan teknis apa pun di tampilan, termasuk soal spreadsheet.
+Semua pertukaran data dengan Google Sheets memakai Google Apps Script (kodenya ada di tab Sinkronisasi), tanpa kecuali:
+- Verifikasi login: aplikasi mengirim kata sandi yang diketik ke Apps Script; Apps Script memeriksanya terhadap hash kata sandi di sheet khusus lalu mengembalikan hasil dan peran. Hash kata sandi tidak pernah dikirim ke aplikasi atau pengunjung. Ubah kata sandi juga diproses oleh Apps Script.
+- Input data: tambah, ubah, dan hapus data aplikasi (mis. data siswa, ujian, nilai, akun admin, dan identitas sekolah) dan pengaturan CMS (termasuk peta dan video) ditulis ke sheet lewat Apps Script.
+- Tarik data: saat halaman dibuka atau disegarkan, aplikasi menarik data terbaru dari sheet lewat Apps Script dan menampilkannya; perubahan yang disimpan admin terlihat di perangkat lain dengan cara terbaik menurut Anda.
+- Hanya teks atau tautan berupa teks yang disimpan di sheet; file tetap lewat Google Drive dengan hanya ID dan tautannya yang disimpan. Data sensitif (hash kata sandi, token) hanya diproses di dalam Apps Script dan tidak dikembalikan kepada aplikasi atau pengunjung.
+- Aksi yang mengubah data atau mengambil data non-publik hanya diterima Apps Script bila disertai sesi login yang sah; data publik boleh ditarik tanpa login.
+
+### Tombol Simpan Pengaturan (hemat kuota)
+Pada setiap tab atau menu pengaturan di CMS dan panel admin, sediakan TEPAT SATU tombol "Simpan" yang menyimpan semua perubahan pada tab itu ke spreadsheet lewat Apps Script, baik mengedit, menambah, maupun menghapus.
+- JANGAN PERNAH menyimpan pengaturan ke spreadsheet secara otomatis (tidak saat mengetik, berpindah tab, atau menutup halaman). Penyimpanan hanya terjadi saat tombol Simpan ditekan.
+- Sebelum Simpan ditekan, semua perubahan (termasuk menambah dan menghapus) hanya tersimpan di penyimpanan lokal perangkat sebagai draf. Tombol Simpan hanya menulis bagian yang berubah, bukan seluruh pengaturan, dan nonaktif bila tidak ada perubahan.
+- Yang tersimpan hanya teks atau tautan berupa teks; tidak pernah file, gambar, atau base64.
+- Setelah Simpan berhasil, muncul notifikasi singkat "Berhasil disimpan" yang hilang sendiri setelah 0,5 detik.
+- Tidak boleh ada tombol reset atau pulihkan pengaturan di panel admin.
+
+PENTING: tampilan aplikasi harus bersih dan profesional seperti produk jadi, sempurna dan responsif di layar HP (menu, tombol, dan semua elemen rapi, proporsional, tidak ada yang tersembunyi), tanpa satu pun teks petunjuk, penjelasan fungsi, atau keterangan teknis (termasuk soal unggah file, Drive, Apps Script, atau spreadsheet). Hanya label, konten, pesan galat, dan notifikasi hasil aksi yang boleh tampil. Tombol, menu, dan kolom harus mudah dipakai dan dipahami lewat label yang jelas saja, tanpa ikon dekoratif dan tanpa badge atau chip berbentuk tombol palsu.

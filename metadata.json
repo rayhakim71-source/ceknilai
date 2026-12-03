@@ -1,0 +1,8 @@
+{
+  "name": "Cek Nilai Siswa",
+  "description": "Portal cek nilai ujian siswa yang privat, rapi, dan responsif.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
