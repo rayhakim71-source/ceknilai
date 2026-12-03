@@ -195,7 +195,7 @@ function PortalApp() {
 
   const renderContent = () => {
     if (currentPath === '/') {
-      return <CekNilaiPage primaryColor={primaryColor} />;
+      return <CekNilaiPage primaryColor={primaryColor} appsScriptUrl={settings.appsScriptUrl} />;
     }
 
     if (isAdminRoute) {

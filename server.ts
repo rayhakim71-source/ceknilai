@@ -29,7 +29,7 @@ import {
   remoteVerifyLogin,
 } from './server/appsScriptClient.ts';
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
 const SESSION_COOKIE = 'cns_session';
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
@@ -534,6 +534,39 @@ async function startServer(): Promise<void> {
     res.json(result);
   });
 
+  app.get('/api/admin/csv', requireAuth(['admin', 'superadmin']), (_req, res) => {
+    res.json(dataStore.listSavedCsvs());
+  });
+
+  app.post('/api/admin/csv', requireAuth(['admin', 'superadmin']), (req: AuthenticatedRequest, res) => {
+    const fileName = String(req.body?.fileName || 'data.csv').trim();
+    const content = String(req.body?.content || '');
+    const saved = dataStore.saveCsvFile({ fileName, content }, req.sessionUser!.role);
+    if (!saved.ok || !saved.data) {
+      res.status(400).json({ error: saved.error || 'Gagal menyimpan CSV' });
+      return;
+    }
+    res.status(201).json(saved.data);
+  });
+
+  app.get('/api/admin/csv/:id', requireAuth(['admin', 'superadmin']), (req, res) => {
+    const item = dataStore.getSavedCsvFile(String(req.params.id));
+    if (!item) {
+      res.status(404).json({ error: 'Berkas tidak ditemukan' });
+      return;
+    }
+    res.json(item);
+  });
+
+  app.delete('/api/admin/csv/:id', requireAuth(['admin', 'superadmin']), (req: AuthenticatedRequest, res) => {
+    const ok = dataStore.deleteSavedCsvFile(String(req.params.id), req.sessionUser!.role);
+    if (!ok) {
+      res.status(404).json({ error: 'Berkas tidak ditemukan' });
+      return;
+    }
+    res.json({ ok: true });
+  });
+
   app.get('/api/superadmin/settings', requireAuth(['superadmin']), (_req, res) => {
     res.json(dataStore.getStaffSettings());
   });
@@ -734,6 +767,7 @@ async function startServer(): Promise<void> {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on http://0.0.0.0:${PORT}`);
+    void refreshFromRemoteIfStale();
   });
 }
 

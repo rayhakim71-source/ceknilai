@@ -1,11 +1,12 @@
 // ATURAN BAKU: lihat designSystem. UI harus selalu minimalis, bersih, dan tanpa teks petunjuk.
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { checkStudentGrades, searchStudents } from '../services/api';
 import type { PublicStudentMatch, StudentGradeCardResult } from '../types/portal';
 
 interface CekNilaiPageProps {
   primaryColor: string;
+  appsScriptUrl?: string;
 }
 
 function formatDateId(dateStr: string): string {
@@ -19,7 +20,7 @@ function formatDateId(dateStr: string): string {
   });
 }
 
-export function CekNilaiPage({ primaryColor }: CekNilaiPageProps) {
+export function CekNilaiPage({ primaryColor, appsScriptUrl }: CekNilaiPageProps) {
   const [query, setQuery] = useState('');
   const [matches, setMatches] = useState<PublicStudentMatch[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
@@ -33,44 +34,77 @@ export function CekNilaiPage({ primaryColor }: CekNilaiPageProps) {
   const [checking, setChecking] = useState(false);
 
   const [resultCard, setResultCard] = useState<StudentGradeCardResult | null>(null);
+  const searchAbortRef = useRef<AbortController | null>(null);
 
-  const executeSearch = async (term: string) => {
+  const executeSearch = useCallback(async (term: string) => {
     const clean = term.trim();
+    if (searchAbortRef.current) {
+      searchAbortRef.current.abort();
+      searchAbortRef.current = null;
+    }
+
     if (clean.length < 3) {
       setMatches([]);
       setHasSearched(false);
       setSearchError(false);
+      setSearching(false);
       return;
     }
 
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
     setSearching(true);
     setSearchError(false);
     try {
-      const list = await searchStudents(clean);
+      const list = await searchStudents(clean, {
+        signal: controller.signal,
+        appsScriptUrl,
+      });
+      if (controller.signal.aborted) return;
       setMatches(list);
       setHasSearched(true);
-    } catch {
+    } catch (err) {
+      if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+        return;
+      }
       setSearchError(true);
       setMatches([]);
     } finally {
-      setSearching(false);
+      if (searchAbortRef.current === controller) {
+        setSearching(false);
+      }
     }
-  };
+  }, [appsScriptUrl]);
 
   useEffect(() => {
     if (selectedStudent || resultCard) return;
     const clean = query.trim();
     if (clean.length < 3) {
+      if (searchAbortRef.current) {
+        searchAbortRef.current.abort();
+        searchAbortRef.current = null;
+      }
       setMatches([]);
       setHasSearched(false);
       setSearchError(false);
+      setSearching(false);
       return;
     }
     const timer = window.setTimeout(() => {
       void executeSearch(clean);
-    }, 220);
-    return () => window.clearTimeout(timer);
-  }, [query, selectedStudent, resultCard]);
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [query, selectedStudent, resultCard, executeSearch]);
+
+  useEffect(() => {
+    return () => {
+      if (searchAbortRef.current) {
+        searchAbortRef.current.abort();
+      }
+    };
+  }, []);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,7 +130,7 @@ export function CekNilaiPage({ primaryColor }: CekNilaiPageProps) {
     setChecking(true);
     setNisnError('');
     try {
-      const data = await checkStudentGrades(selectedStudent.id, cleanNisn);
+      const data = await checkStudentGrades(selectedStudent.id, cleanNisn, appsScriptUrl);
       setResultCard(data);
     } catch (err) {
       setNisnError(err instanceof Error ? err.message : 'NISN salah');
@@ -198,6 +232,9 @@ export function CekNilaiPage({ primaryColor }: CekNilaiPageProps) {
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Budi Santoso"
                     autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     className="flex-1 min-h-[48px] px-3.5 text-base rounded-[10px] border border-slate-300 bg-white text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#3B5BDB]"
                   />
                   <button

@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import type {
   ActivityLogRecord,
   DashboardSummary,
@@ -9,6 +11,8 @@ import type {
   ImportRowInput,
   PublicSettings,
   PublicStudentMatch,
+  SavedCsvDetail,
+  SavedCsvSummary,
   StaffSettings,
   StudentGradeCardResult,
   StudentRecord,
@@ -57,12 +61,28 @@ function normalizeStoredNisn(raw: unknown): string {
   return s;
 }
 
+const STATE_FILE = path.resolve(process.cwd(), 'data', 'portal-state.json');
+const CSV_DIR = path.resolve(process.cwd(), 'data', 'csv');
+
+interface PersistedState {
+  students?: StudentRecord[];
+  exams?: ExamRecord[];
+  grades?: GradeRecord[];
+  settings?: StaffSettings;
+  logs?: ActivityLogRecord[];
+  accounts?: AccountHash[];
+  uploadedImages?: Array<[string, string]>;
+  savedCsvs?: SavedCsvDetail[];
+}
+
 class PortalDataStore {
   private students: StudentRecord[] = [...SEED_STUDENTS];
   private exams: ExamRecord[] = SEED_EXAMS.map((e) => ({ ...e, kelas: [...e.kelas] }));
   private grades: GradeRecord[] = buildSeedGrades();
   private settings: StaffSettings = {
     ...INITIAL_SETTINGS,
+    appsScriptUrl: (process.env.APPS_SCRIPT_URL || INITIAL_SETTINGS.appsScriptUrl || '').trim(),
+    appsScriptToken: (process.env.APPS_SCRIPT_TOKEN || INITIAL_SETTINGS.appsScriptToken || '').trim(),
     sheetNames: { ...INITIAL_SETTINGS.sheetNames },
     lastSync: { ...INITIAL_SETTINGS.lastSync },
   };
@@ -72,6 +92,72 @@ class PortalDataStore {
     createHashedAccount('superadmin', 'superadmin123'),
   ];
   private uploadedImages: Map<string, string> = new Map();
+  private savedCsvs: SavedCsvDetail[] = [];
+
+  constructor() {
+    this.loadFromDisk();
+  }
+
+  private loadFromDisk(): void {
+    try {
+      if (!fs.existsSync(STATE_FILE)) return;
+      const raw = fs.readFileSync(STATE_FILE, 'utf8');
+      const parsed = JSON.parse(raw) as PersistedState;
+      if (Array.isArray(parsed.students)) {
+        this.students = parsed.students.map((s) => ({ ...s, nisn: normalizeStoredNisn(s.nisn) }));
+      }
+      if (Array.isArray(parsed.exams)) {
+        this.exams = parsed.exams;
+      }
+      if (Array.isArray(parsed.grades)) {
+        this.grades = parsed.grades.map((g) => ({ ...g, nisn: normalizeStoredNisn(g.nisn) }));
+      }
+      if (parsed.settings) {
+        this.settings = {
+          ...this.settings,
+          ...parsed.settings,
+          sheetNames: { ...this.settings.sheetNames, ...(parsed.settings.sheetNames || {}) },
+          lastSync: { ...this.settings.lastSync, ...(parsed.settings.lastSync || {}) },
+        };
+      }
+      if (Array.isArray(parsed.logs)) {
+        this.logs = parsed.logs;
+      }
+      if (Array.isArray(parsed.accounts) && parsed.accounts.length > 0) {
+        this.accounts = parsed.accounts;
+      }
+      if (Array.isArray(parsed.uploadedImages)) {
+        this.uploadedImages = new Map(parsed.uploadedImages);
+      }
+      if (Array.isArray(parsed.savedCsvs)) {
+        this.savedCsvs = parsed.savedCsvs;
+      }
+    } catch {
+      // ignore corrupted or unreadable state file
+    }
+  }
+
+  private persist(): void {
+    try {
+      const dir = path.dirname(STATE_FILE);
+      fs.mkdirSync(dir, { recursive: true });
+      const payload: PersistedState = {
+        students: this.students,
+        exams: this.exams,
+        grades: this.grades,
+        settings: this.settings,
+        logs: this.logs,
+        accounts: this.accounts,
+        uploadedImages: Array.from(this.uploadedImages.entries()),
+        savedCsvs: this.savedCsvs,
+      };
+      const tmp = `${STATE_FILE}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(payload), 'utf8');
+      fs.renameSync(tmp, STATE_FILE);
+    } catch {
+      // ignore write errors in read-only runtimes
+    }
+  }
 
   getPublicSettings(): PublicSettings {
     return {
@@ -138,6 +224,7 @@ class PortalDataStore {
 
   saveLocalUploadedImage(fileId: string, dataUri: string): void {
     this.uploadedImages.set(fileId, dataUri);
+    this.persist();
   }
 
   getLocalUploadedImage(fileId: string): string | null {
@@ -146,6 +233,7 @@ class PortalDataStore {
 
   deleteLocalUploadedImage(fileId: string): void {
     this.uploadedImages.delete(fileId);
+    this.persist();
   }
 
   replaceRemoteData(payload: {
@@ -170,6 +258,7 @@ class PortalDataStore {
       if (payload.pengaturan.logoNilai !== undefined) this.settings.logoNilai = payload.pengaturan.logoNilai;
       if (payload.pengaturan.logoNamaFile !== undefined) this.settings.logoNamaFile = payload.pengaturan.logoNamaFile;
     }
+    this.persist();
   }
 
   // Public student search: returns max 5 items with ONLY id, nama, kelas (never nisn)
@@ -601,6 +690,76 @@ class PortalDataStore {
     return { addedStudents, addedExams, addedGrades, updatedGrades, skipped };
   }
 
+  listSavedCsvs(): SavedCsvSummary[] {
+    return this.savedCsvs.map(({ id, fileName, rowCount, uploadedAt }) => ({
+      id,
+      fileName,
+      rowCount,
+      uploadedAt,
+    }));
+  }
+
+  saveCsvFile(
+    input: { fileName: string; content: string },
+    actor: UserRole
+  ): { ok: boolean; data?: SavedCsvDetail; error?: string } {
+    const rawName = path.basename(String(input.fileName || '').trim()) || 'data.csv';
+    const safeName = rawName.replace(/[^a-zA-Z0-9._ -]/g, '_');
+    const finalName = safeName.toLowerCase().endsWith('.csv') ? safeName : `${safeName}.csv`;
+    const content = String(input.content || '').replace(/^\uFEFF/, '');
+    if (!content.trim()) {
+      return { ok: false, error: 'Berkas CSV kosong' };
+    }
+    const nonEmptyLines = content
+      .replace(/\r\n/g, '\n')
+      .replace(/\r/g, '\n')
+      .split('\n')
+      .filter((l) => l.trim() !== '');
+    const rowCount = Math.max(0, nonEmptyLines.length - 1);
+    const id = `csv-${crypto.randomUUID().slice(0, 8)}`;
+    const record: SavedCsvDetail = {
+      id,
+      fileName: finalName,
+      rowCount,
+      uploadedAt: new Date().toISOString(),
+      content,
+    };
+
+    try {
+      fs.mkdirSync(CSV_DIR, { recursive: true });
+      fs.writeFileSync(path.join(CSV_DIR, `${id}-${finalName}`), content, 'utf8');
+    } catch {
+      // keep saved inside portal state even if filesystem write fails
+    }
+
+    this.savedCsvs.unshift(record);
+    if (this.savedCsvs.length > 50) {
+      this.savedCsvs = this.savedCsvs.slice(0, 50);
+    }
+    this.addLog(actor, `Menyimpan CSV ${finalName}`);
+    return { ok: true, data: record };
+  }
+
+  getSavedCsvFile(id: string): SavedCsvDetail | null {
+    return this.savedCsvs.find((item) => item.id === id) || null;
+  }
+
+  deleteSavedCsvFile(id: string, actor: UserRole): boolean {
+    const idx = this.savedCsvs.findIndex((item) => item.id === id);
+    if (idx === -1) return false;
+    const [removed] = this.savedCsvs.splice(idx, 1);
+    try {
+      const targetPath = path.join(CSV_DIR, `${removed.id}-${removed.fileName}`);
+      if (fs.existsSync(targetPath)) {
+        fs.unlinkSync(targetPath);
+      }
+    } catch {
+      // ignore disk cleanup error
+    }
+    this.addLog(actor, `Menghapus CSV ${removed.fileName}`);
+    return true;
+  }
+
   listLogs(): ActivityLogRecord[] {
     return [...this.logs].sort((a, b) => b.waktu.localeCompare(a.waktu));
   }
@@ -615,6 +774,7 @@ class PortalDataStore {
     if (this.logs.length > 500) {
       this.logs = this.logs.slice(0, 500);
     }
+    this.persist();
   }
 }
 

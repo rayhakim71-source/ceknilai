@@ -125,3 +125,15 @@ export interface ImportPreviewResult {
   updatedGrades: number;
   skipped: number;
 }
+
+export interface SavedCsvSummary {
+  id: string;
+  fileName: string;
+  rowCount: number;
+  uploadedAt: string;
+}
+
+export interface SavedCsvDetail extends SavedCsvSummary {
+  content: string;
+}
+

@@ -8,6 +8,8 @@ import type {
   LogoSource,
   PublicSettings,
   PublicStudentMatch,
+  SavedCsvDetail,
+  SavedCsvSummary,
   StaffSettings,
   StudentGradeCardResult,
   StudentRecord,
@@ -15,6 +17,58 @@ import type {
 } from '../types/portal';
 
 const OFFLINE_SETTINGS_CACHE_KEY = 'cns_public_settings_cache';
+
+function getDirectAppsScriptUrl(explicitUrl?: string): string {
+  const candidates = [explicitUrl];
+  if (typeof window !== 'undefined') {
+    try {
+      const fromParam = new URLSearchParams(window.location.search).get('script');
+      if (fromParam) candidates.unshift(fromParam);
+    } catch {
+      // ignore
+    }
+  }
+  const cached = getCachedPublicSettings()?.appsScriptUrl;
+  if (cached) candidates.push(cached);
+
+  for (const raw of candidates) {
+    if (!raw || !raw.trim()) continue;
+    try {
+      const parsed = new URL(raw.trim());
+      if (
+        parsed.protocol === 'https:' &&
+        ['script.google.com', 'script.googleusercontent.com'].includes(parsed.hostname)
+      ) {
+        return parsed.toString();
+      }
+    } catch {
+      // ignore invalid url
+    }
+  }
+  return '';
+}
+
+async function callAppsScriptPublicDirect<T>(
+  scriptUrl: string,
+  payload: Record<string, unknown>,
+  signal?: AbortSignal
+): Promise<{ ok: boolean; data?: T; error?: string }> {
+  const res = await fetch(scriptUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload),
+    redirect: 'follow',
+    signal,
+  });
+  if (!res.ok) {
+    throw new Error('Gagal memuat');
+  }
+  const text = await res.text();
+  if (text.trimStart().startsWith('<')) {
+    throw new Error('Gagal memuat');
+  }
+  return JSON.parse(text) as { ok: boolean; data?: T; error?: string };
+}
 
 async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
   const headers: Record<string, string> = {
@@ -29,7 +83,12 @@ async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
     headers,
   });
 
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error('Gagal memuat');
+  }
+
+  const data = (await res.json()) as T & { error?: string };
   if (!res.ok) {
     throw new Error(data.error || 'Terjadi kesalahan');
   }
@@ -56,6 +115,32 @@ export async function fetchPublicSettings(): Promise<PublicSettings> {
     }
     return data;
   } catch (err) {
+    const scriptUrl = getDirectAppsScriptUrl();
+    if (scriptUrl) {
+      try {
+        const direct = await callAppsScriptPublicDirect<Partial<PublicSettings>>(scriptUrl, {
+          action: 'getPublicSettings',
+        });
+        if (direct.ok && direct.data) {
+          const merged: PublicSettings = {
+            namaSekolah: direct.data.namaSekolah || 'SMPN 1 Bengkalis',
+            logoSumber: direct.data.logoSumber || '',
+            logoNilai: direct.data.logoNilai || '',
+            logoNamaFile: direct.data.logoNamaFile || '',
+            warnaUtama: direct.data.warnaUtama || '#1E3A8A',
+            appsScriptUrl: scriptUrl,
+          };
+          try {
+            localStorage.setItem(OFFLINE_SETTINGS_CACHE_KEY, JSON.stringify(merged));
+          } catch {
+            // ignore
+          }
+          return merged;
+        }
+      } catch {
+        // ignore fallback error
+      }
+    }
     const cached = getCachedPublicSettings();
     if (cached) return cached;
     throw err;
@@ -80,15 +165,62 @@ export async function fetchDriveImage(fileId: string): Promise<string | null> {
   }
 }
 
-export async function searchStudents(query: string): Promise<PublicStudentMatch[]> {
-  return requestJson<PublicStudentMatch[]>(`/api/public/students/search?q=${encodeURIComponent(query)}`);
+export async function searchStudents(
+  query: string,
+  options?: { signal?: AbortSignal; appsScriptUrl?: string }
+): Promise<PublicStudentMatch[]> {
+  try {
+    const list = await requestJson<PublicStudentMatch[]>(
+      `/api/public/students/search?q=${encodeURIComponent(query)}`,
+      { signal: options?.signal }
+    );
+    if (Array.isArray(list)) return list;
+    throw new Error('Gagal memuat');
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err;
+    }
+    const scriptUrl = getDirectAppsScriptUrl(options?.appsScriptUrl);
+    if (!scriptUrl) {
+      throw err;
+    }
+    const direct = await callAppsScriptPublicDirect<PublicStudentMatch[]>(
+      scriptUrl,
+      { action: 'searchStudents', q: query },
+      options?.signal
+    );
+    if (!direct.ok || !Array.isArray(direct.data)) {
+      throw new Error(direct.error || 'Gagal memuat');
+    }
+    return direct.data.slice(0, 5);
+  }
 }
 
-export async function checkStudentGrades(studentId: string, nisn: string): Promise<StudentGradeCardResult> {
-  return requestJson<StudentGradeCardResult>('/api/public/grades/check', {
-    method: 'POST',
-    body: JSON.stringify({ studentId, nisn }),
-  });
+export async function checkStudentGrades(
+  studentId: string,
+  nisn: string,
+  appsScriptUrl?: string
+): Promise<StudentGradeCardResult> {
+  try {
+    return await requestJson<StudentGradeCardResult>('/api/public/grades/check', {
+      method: 'POST',
+      body: JSON.stringify({ studentId, nisn }),
+    });
+  } catch (err) {
+    const scriptUrl = getDirectAppsScriptUrl(appsScriptUrl);
+    if (!scriptUrl) {
+      throw err;
+    }
+    const direct = await callAppsScriptPublicDirect<StudentGradeCardResult>(scriptUrl, {
+      action: 'checkGrades',
+      studentId,
+      nisn,
+    });
+    if (!direct.ok || !direct.data) {
+      throw new Error(direct.error || 'NISN salah');
+    }
+    return direct.data;
+  }
 }
 
 export async function checkSession(): Promise<{ authenticated: boolean; role: UserRole | null }> {
@@ -211,6 +343,25 @@ export async function applyImportRows(rows: ImportRowInput[]): Promise<ImportPre
     method: 'POST',
     body: JSON.stringify({ rows }),
   });
+}
+
+export async function fetchSavedCsvs(): Promise<SavedCsvSummary[]> {
+  return requestJson<SavedCsvSummary[]>('/api/admin/csv');
+}
+
+export async function saveCsvToServer(input: { fileName: string; content: string }): Promise<SavedCsvDetail> {
+  return requestJson<SavedCsvDetail>('/api/admin/csv', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function fetchSavedCsvContent(id: string): Promise<SavedCsvDetail> {
+  return requestJson<SavedCsvDetail>(`/api/admin/csv/${encodeURIComponent(id)}`);
+}
+
+export async function deleteSavedCsv(id: string): Promise<void> {
+  await requestJson(`/api/admin/csv/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 export async function fetchStaffSettings(): Promise<StaffSettings> {

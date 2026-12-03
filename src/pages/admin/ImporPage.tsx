@@ -1,10 +1,17 @@
 // ATURAN BAKU: lihat designSystem. UI harus selalu minimalis, bersih, dan tanpa teks petunjuk.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { AutoTextarea } from '../../components/shared/AutoTextarea';
 import { useToast } from '../../components/shared/ToastProvider';
-import { applyImportRows, previewImportRows } from '../../services/api';
-import type { ImportPreviewResult, ImportRowInput } from '../../types/portal';
+import {
+  applyImportRows,
+  deleteSavedCsv,
+  fetchSavedCsvContent,
+  fetchSavedCsvs,
+  previewImportRows,
+  saveCsvToServer,
+} from '../../services/api';
+import type { ImportPreviewResult, ImportRowInput, SavedCsvSummary } from '../../types/portal';
 
 interface ImporPageProps {
   primaryColor: string;
@@ -28,6 +35,19 @@ const TARGET_FIELDS: Array<{ key: TargetField; label: string; required: boolean 
   { key: 'nilai', label: 'Nilai *', required: true },
   { key: 'tanggal', label: 'Tanggal', required: false },
 ];
+
+function formatCsvDate(iso: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
 function parseDelimitedText(text: string): string[][] {
   const clean = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
@@ -106,6 +126,12 @@ export function ImporPage({ primaryColor }: ImporPageProps) {
   const [tab, setTab] = useState<'csv' | 'paste'>('csv');
   const [fileName, setFileName] = useState('');
   const [rawText, setRawText] = useState('');
+  const [isCsvSaved, setIsCsvSaved] = useState(false);
+  const [savingCsv, setSavingCsv] = useState(false);
+  const [savedCsvs, setSavedCsvs] = useState<SavedCsvSummary[]>([]);
+  const [openingId, setOpeningId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
   const [mapping, setMapping] = useState<Record<TargetField, number>>({
     nisn: -1,
     nama: -1,
@@ -119,6 +145,19 @@ export function ImporPage({ primaryColor }: ImporPageProps) {
   const [preview, setPreview] = useState<ImportPreviewResult | null>(null);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState('');
+
+  const loadSavedCsvs = useCallback(async () => {
+    try {
+      const list = await fetchSavedCsvs();
+      setSavedCsvs(list);
+    } catch {
+      // ignore initial list failure
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadSavedCsvs();
+  }, [loadSavedCsvs]);
 
   const parsed = useMemo(() => {
     const table = parseDelimitedText(rawText);
@@ -187,13 +226,73 @@ export function ImporPage({ primaryColor }: ImporPageProps) {
     const content = await file.text();
     setFileName(file.name);
     setRawText(content);
+    setIsCsvSaved(false);
   };
 
   const handleClear = () => {
     setFileName('');
     setRawText('');
+    setIsCsvSaved(false);
     setPreview(null);
     setError('');
+  };
+
+  const handleSaveCsv = async () => {
+    if (!rawText.trim()) {
+      setError('Belum ada data');
+      return;
+    }
+    setSavingCsv(true);
+    setError('');
+    try {
+      const targetName = fileName || `data-${new Date().toISOString().slice(0, 10)}.csv`;
+      const saved = await saveCsvToServer({ fileName: targetName, content: rawText });
+      setSavedCsvs((prev) => [
+        {
+          id: saved.id,
+          fileName: saved.fileName,
+          rowCount: saved.rowCount,
+          uploadedAt: saved.uploadedAt,
+        },
+        ...prev,
+      ]);
+      setFileName(saved.fileName);
+      setIsCsvSaved(true);
+      showToast('Berhasil disimpan');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan');
+    } finally {
+      setSavingCsv(false);
+    }
+  };
+
+  const handleOpenSavedCsv = async (id: string) => {
+    setOpeningId(id);
+    setError('');
+    try {
+      const detail = await fetchSavedCsvContent(id);
+      setTab('csv');
+      setFileName(detail.fileName);
+      setRawText(detail.content);
+      setIsCsvSaved(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memuat');
+    } finally {
+      setOpeningId(null);
+    }
+  };
+
+  const handleDeleteSavedCsv = async (id: string) => {
+    setDeletingId(id);
+    try {
+      await deleteSavedCsv(id);
+      setSavedCsvs((prev) => prev.filter((item) => item.id !== id));
+      showToast('Berhasil dihapus');
+    } catch {
+      showToast('Gagal menghapus', 'error');
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   const handleCommitImport = async () => {
@@ -243,37 +342,50 @@ export function ImporPage({ primaryColor }: ImporPageProps) {
         </div>
 
         {tab === 'csv' ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".csv,text/csv"
-              onChange={handleFilePick}
-              className="hidden"
-            />
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="min-h-[44px] px-5 rounded-[10px] border border-slate-300 bg-white text-sm font-medium text-[#0F172A] hover:bg-slate-50"
-            >
-              Pilih Dokumen
-            </button>
-            {fileName && (
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-medium text-[#0F172A]">{fileName}</span>
-                <button
-                  type="button"
-                  onClick={handleClear}
-                  aria-label="Hapus berkas"
-                  className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[10px] text-red-600 hover:bg-red-50"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".csv,text/csv"
+                onChange={handleFilePick}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="min-h-[44px] px-5 rounded-[10px] border border-slate-300 bg-white text-sm font-medium text-[#0F172A] hover:bg-slate-50"
+              >
+                Pilih Dokumen
+              </button>
+              {fileName && (
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium text-[#0F172A]">{fileName}</span>
+                  <button
+                    type="button"
+                    onClick={handleClear}
+                    aria-label="Hapus berkas"
+                    className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[10px] text-red-600 hover:bg-red-50"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {rawText.trim() !== '' && (
+              <button
+                type="button"
+                disabled={savingCsv || isCsvSaved}
+                onClick={() => void handleSaveCsv()}
+                className="w-full sm:w-auto min-h-[44px] px-5 rounded-[10px] bg-[#F59E0B] text-sm font-semibold text-[#0F172A] hover:bg-[#D97706] hover:text-white transition-colors disabled:opacity-50"
+              >
+                Simpan
+              </button>
             )}
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-3">
             <div className="flex items-center justify-between">
               <label htmlFor="paste-table" className="text-sm font-medium text-[#0F172A]">
                 Data Tabel
@@ -291,14 +403,69 @@ export function ImporPage({ primaryColor }: ImporPageProps) {
             <AutoTextarea
               id="paste-table"
               value={rawText}
-              onChange={setRawText}
+              onChange={(val) => {
+                setRawText(val);
+                setIsCsvSaved(false);
+              }}
               rows={3}
             />
+            {rawText.trim() !== '' && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={savingCsv || isCsvSaved}
+                  onClick={() => void handleSaveCsv()}
+                  className="w-full sm:w-auto min-h-[44px] px-5 rounded-[10px] bg-[#F59E0B] text-sm font-semibold text-[#0F172A] hover:bg-[#D97706] hover:text-white transition-colors disabled:opacity-50"
+                >
+                  Simpan
+                </button>
+              </div>
+            )}
           </div>
         )}
 
         {error && <p className="text-sm font-medium text-red-600">{error}</p>}
       </section>
+
+      {savedCsvs.length > 0 && (
+        <section className="bg-white rounded-[10px] border border-slate-200 p-5 space-y-3">
+          <h2 className="text-base font-semibold text-[#0F172A] font-[Poppins]">Berkas Tersimpan</h2>
+          <div className="divide-y divide-slate-200">
+            {savedCsvs.map((item) => (
+              <div
+                key={item.id}
+                className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-[#0F172A] truncate">{item.fileName}</p>
+                  <p className="text-xs text-slate-500 tabular-nums">
+                    {item.rowCount} baris · {formatCsvDate(item.uploadedAt)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={openingId === item.id}
+                    onClick={() => void handleOpenSavedCsv(item.id)}
+                    className="min-h-[40px] px-3.5 rounded-[10px] border border-slate-300 bg-white text-sm font-medium text-[#0F172A] hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    Buka
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingId === item.id}
+                    onClick={() => void handleDeleteSavedCsv(item.id)}
+                    aria-label="Hapus berkas"
+                    className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-[10px] text-red-600 hover:bg-red-50 disabled:opacity-50"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {parsed.headers.length > 0 && (
         <section className="bg-white rounded-[10px] border border-slate-200 p-5 space-y-5">
