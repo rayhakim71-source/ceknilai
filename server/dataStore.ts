@@ -61,8 +61,12 @@ function normalizeStoredNisn(raw: unknown): string {
   return s;
 }
 
-const STATE_FILE = path.resolve(process.cwd(), 'data', 'portal-state.json');
-const CSV_DIR = path.resolve(process.cwd(), 'data', 'csv');
+const BASE_DATA_DIR =
+  process.env.VERCEL === '1'
+    ? path.join('/tmp', 'cns-portal-data')
+    : path.resolve(process.cwd(), 'data');
+const STATE_FILE = path.join(BASE_DATA_DIR, 'portal-state.json');
+const CSV_DIR = path.join(BASE_DATA_DIR, 'csv');
 
 interface PersistedState {
   students?: StudentRecord[];

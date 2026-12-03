@@ -17,6 +17,8 @@ import type {
 } from '../types/portal';
 
 const OFFLINE_SETTINGS_CACHE_KEY = 'cns_public_settings_cache';
+const DEFAULT_PUBLIC_APPS_SCRIPT_URL =
+  'https://script.google.com/macros/s/AKfycbzVVTyweBkgV0LoagqbDoYQUeIwR-KxB8Kh8tUR43yQFtEkrPzGTbHG9EiTKItV1ds9qg/exec';
 
 function getDirectAppsScriptUrl(explicitUrl?: string): string {
   const candidates = [explicitUrl];
@@ -30,6 +32,7 @@ function getDirectAppsScriptUrl(explicitUrl?: string): string {
   }
   const cached = getCachedPublicSettings()?.appsScriptUrl;
   if (cached) candidates.push(cached);
+  candidates.push(DEFAULT_PUBLIC_APPS_SCRIPT_URL);
 
   for (const raw of candidates) {
     if (!raw || !raw.trim()) continue;
@@ -55,6 +58,7 @@ async function callAppsScriptPublicDirect<T>(
 ): Promise<{ ok: boolean; data?: T; error?: string }> {
   const res = await fetch(scriptUrl, {
     method: 'POST',
+    credentials: 'omit',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify(payload),
     redirect: 'follow',
@@ -161,6 +165,20 @@ export async function fetchDriveImage(fileId: string): Promise<string | null> {
     }
     return null;
   } catch {
+    const scriptUrl = getDirectAppsScriptUrl();
+    if (!scriptUrl) return null;
+    try {
+      const direct = await callAppsScriptPublicDirect<string>(scriptUrl, {
+        action: 'getImage',
+        fileId,
+      });
+      if (direct.ok && typeof direct.data === 'string' && direct.data) {
+        driveImageSessionCache.set(fileId, direct.data);
+        return direct.data;
+      }
+    } catch {
+      // ignore fallback error
+    }
     return null;
   }
 }

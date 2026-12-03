@@ -32,7 +32,7 @@ const DEFAULT_PUBLIC_SETTINGS: PublicSettings = {
   logoNilai: '',
   logoNamaFile: '',
   warnaUtama: DESIGN_SYSTEM.colors.primary,
-  appsScriptUrl: '',
+  appsScriptUrl: 'https://script.google.com/macros/s/AKfycbzVVTyweBkgV0LoagqbDoYQUeIwR-KxB8Kh8tUR43yQFtEkrPzGTbHG9EiTKItV1ds9qg/exec',
 };
 
 const ADMIN_PATHS = new Set([

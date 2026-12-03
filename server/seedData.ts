@@ -77,7 +77,7 @@ export const INITIAL_SETTINGS: StaffSettings = {
   logoNilai: '',
   logoNamaFile: '',
   warnaUtama: '#1E3A8A',
-  appsScriptUrl: '',
+  appsScriptUrl: 'https://script.google.com/macros/s/AKfycbzVVTyweBkgV0LoagqbDoYQUeIwR-KxB8Kh8tUR43yQFtEkrPzGTbHG9EiTKItV1ds9qg/exec',
   appsScriptToken: '',
   driveFolderId: '',
   spreadsheetId: '',
