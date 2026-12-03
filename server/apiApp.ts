@@ -224,7 +224,7 @@ export function createApiApp(): Express {
     const settings = dataStore.getStaffSettings();
     if (isValidAppsScriptUrl(settings.appsScriptUrl)) {
       const remoteMatches = await remoteSearchStudents(settings.appsScriptUrl, q);
-      if (remoteMatches) {
+      if (remoteMatches && remoteMatches.length > 0) {
         res.json(remoteMatches.slice(0, 5));
         return;
       }

@@ -268,10 +268,13 @@ class PortalDataStore {
   // Public student search: returns max 5 items with ONLY id, nama, kelas (never nisn)
   searchPublicStudents(query: string): PublicStudentMatch[] {
     const clean = query.trim().toLowerCase();
-    if (clean.length < 3) return [];
+    const compact = clean.split('.').join('').split(' ').join('');
+    if (clean.length < 3 && compact.length < 3) return [];
     const matches: PublicStudentMatch[] = [];
     for (const s of this.students) {
-      if (s.nama.toLowerCase().includes(clean)) {
+      const lower = s.nama.toLowerCase();
+      const lowerCompact = lower.split('.').join('').split(' ').join('');
+      if (lower.includes(clean) || (compact.length >= 3 && lowerCompact.includes(compact))) {
         matches.push({ id: s.id, nama: s.nama, kelas: s.kelas });
         if (matches.length >= 5) break;
       }
@@ -646,7 +649,8 @@ class PortalDataStore {
         continue;
       }
 
-      if (!this.students.some((s) => s.nisn === nisn)) {
+      const existingStudent = this.students.find((s) => s.nisn === nisn);
+      if (!existingStudent) {
         this.students.push({
           id: `stu-${crypto.randomUUID().slice(0, 8)}`,
           nisn,
@@ -654,6 +658,9 @@ class PortalDataStore {
           kelas,
         });
         addedStudents++;
+      } else if (existingStudent.nama !== nama || existingStudent.kelas !== kelas) {
+        existingStudent.nama = nama;
+        existingStudent.kelas = kelas;
       }
 
       let exam = this.exams.find(

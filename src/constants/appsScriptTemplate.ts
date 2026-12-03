@@ -306,14 +306,17 @@ function saveSettings_(settings) {
 
 function searchStudents_(query) {
   var q = String(query || '').trim().toLowerCase();
-  if (q.length < 3) return [];
+  var qCompact = q.split('.').join('').split(' ').join('');
+  if (q.length < 3 && qCompact.length < 3) return [];
   ensureAllSheets_();
   var sheet = getOrCreateSheet_(CONFIG.SHEETS.SISWA, ['id', 'nisn', 'nama', 'kelas']);
   var rows = sheetToObjects_(sheet);
   var results = [];
   for (var i = 0; i < rows.length; i++) {
     var nama = String(rows[i].nama || '');
-    if (nama.toLowerCase().indexOf(q) !== -1) {
+    var lower = nama.toLowerCase();
+    var lowerCompact = lower.split('.').join('').split(' ').join('');
+    if (lower.indexOf(q) !== -1 || (qCompact.length >= 3 && lowerCompact.indexOf(qCompact) !== -1)) {
       results.push({
         id: String(rows[i].id || ''),
         nama: nama,
@@ -593,8 +596,13 @@ function bulkImport_(rows) {
     var namaClean = String(r.nama || '').trim();
     var kelasClean = String(r.kelas || '').trim();
     if (!nisnClean || !namaClean || !kelasClean) return;
-    if (!siswaList.some(function(s) { return normalizeNisn_(s.nisn) === nisnClean; })) {
+    var existingSiswa = siswaList.find(function(s) { return normalizeNisn_(s.nisn) === nisnClean; });
+    if (!existingSiswa) {
       siswaList.push({ id: Utilities.getUuid(), nisn: nisnClean, nama: namaClean, kelas: kelasClean });
+    } else {
+      existingSiswa.nisn = nisnClean;
+      existingSiswa.nama = namaClean;
+      existingSiswa.kelas = kelasClean;
     }
     var mapel = 'Bahasa Inggris';
     var namaUjian = r.namaUjian || 'Asesmen Sumatif Akhir Semester';
